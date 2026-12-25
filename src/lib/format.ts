@@ -1,0 +1,166 @@
+export const PRODUCT_CATEGORIES = [
+  "Beras & Bahan Pokok",
+  "Minyak & Margarin",
+  "Gula & Pemanis",
+  "Mi Instan",
+  "Minuman",
+  "Telur & Susu",
+  "Bumbu Dapur",
+  "Sabun & Kebersihan",
+  "Rokok & Tembakau",
+  "Snack & Roti",
+  "Lainnya",
+] as const;
+
+export const PRODUCT_UNITS = [
+  "pcs",
+  "kg",
+  "liter",
+  "bks",
+  "btl",
+  "karton",
+  "dus",
+  "renceng",
+  "sak",
+  "kaleng",
+  "ons",
+  "tray",
+] as const;
+
+export const STOCK_IN_REASONS = [
+  "Kulakan / Pembelian Supplier",
+  "Stok Awal",
+  "Retur dari Pembeli",
+  "Bonus Supplier",
+  "Lainnya",
+] as const;
+
+export const STOCK_OUT_REASONS = [
+  { label: "Rusak / Bocor", isLossDefault: true },
+  { label: "Kadaluarsa", isLossDefault: true },
+  { label: "Hilang / Selisih", isLossDefault: true },
+  { label: "Pemakaian Sendiri", isLossDefault: false },
+  { label: "Retur ke Supplier", isLossDefault: false },
+  { label: "Lainnya", isLossDefault: false },
+] as const;
+
+export const EXPENSE_CATEGORIES = [
+  "Listrik & Air",
+  "Sewa Tempat",
+  "Transport / Bensin",
+  "Kantong Plastik & Kemasan",
+  "Gaji Karyawan",
+  "Kerugian Stok",
+  "Pulsa & Internet",
+  "Perawatan Toko",
+  "Lainnya",
+] as const;
+
+export function formatRupiah(amount: number, withPrefix = true): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  const abs = Math.abs(safe);
+  const formatted = new Intl.NumberFormat("id-ID").format(abs);
+  const sign = safe < 0 ? "-" : "";
+  return withPrefix ? `${sign}Rp ${formatted}` : `${sign}${formatted}`;
+}
+
+export function formatCompactRupiah(amount: number): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (abs >= 1_000_000_000) return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1)}M`;
+  if (abs >= 1_000_000) return `${sign}Rp ${(abs / 1_000_000).toFixed(1)}jt`;
+  if (abs >= 1_000) return `${sign}Rp ${Math.round(abs / 1_000)}rb`;
+  return formatRupiah(amount);
+}
+
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+export function formatDateShort(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+  }).format(d);
+}
+
+export function formatDateFull(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function toLocalDateKey(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return "Terjadi kesalahan pada server.";
+}
+
+export function csvCell(value: string | number | null | undefined): string {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (safe.includes(",") || safe.includes('"') || safe.includes("\n")) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+export function buildReceiptText(
+  sale: {
+    invoiceNo: string;
+    createdAt: string;
+    paymentMethod: string;
+    subtotal: number;
+    discount: number;
+    total: number;
+    cashReceived: number;
+    changeAmount: number;
+    items: Array<{ productName: string; qty: number; unitPrice: number; subtotal: number }>;
+  },
+  store: { storeName: string; address: string; phone: string; receiptFooter: string }
+): string {
+  const lines = [
+    `*${store.storeName}*`,
+    store.address || null,
+    store.phone ? `Telp/WA: ${store.phone}` : null,
+    "----------------------------",
+    `No: ${sale.invoiceNo}`,
+    `Waktu: ${formatDateTime(sale.createdAt)}`,
+    `Bayar: ${sale.paymentMethod}`,
+    "----------------------------",
+    ...sale.items.map(
+      (it) =>
+        `${it.productName}\n  ${it.qty} x ${formatRupiah(it.unitPrice)} = ${formatRupiah(it.subtotal)}`
+    ),
+    "----------------------------",
+    `Subtotal: ${formatRupiah(sale.subtotal)}`,
+    sale.discount > 0 ? `Diskon: -${formatRupiah(sale.discount)}` : null,
+    `*TOTAL: ${formatRupiah(sale.total)}*`,
+    sale.paymentMethod === "CASH" ? `Tunai: ${formatRupiah(sale.cashReceived)}` : null,
+    sale.paymentMethod === "CASH" ? `Kembali: ${formatRupiah(sale.changeAmount)}` : null,
+    "----------------------------",
+    store.receiptFooter || "Terima kasih sudah berbelanja!",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
