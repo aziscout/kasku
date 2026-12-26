@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   BarChart3,
+  BookOpen,
   Database,
   LayoutDashboard,
   LogOut,
@@ -13,7 +14,6 @@ import {
   ScanBarcode,
   Settings,
   Store,
-  Wallet,
 } from "lucide-react";
 import type { DbMode } from "@/lib/types";
 
@@ -22,7 +22,7 @@ const NAV_ITEMS = [
   { href: "/kasir", label: "Kasir", shortLabel: "Kasir", icon: ScanBarcode, highlight: true },
   { href: "/produk", label: "Produk", shortLabel: "Produk", icon: Package },
   { href: "/transaksi", label: "Transaksi", shortLabel: "Transaksi", icon: ArrowLeftRight },
-  { href: "/pengeluaran", label: "Biaya", shortLabel: "Biaya", icon: Wallet },
+  { href: "/kasbon", label: "Kasbon", shortLabel: "Kasbon", icon: BookOpen },
   { href: "/laporan", label: "Laba Rugi", shortLabel: "Laporan", icon: BarChart3 },
 ];
 

@@ -8,6 +8,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  ScanBarcode,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -32,10 +33,13 @@ import type {
 import {
   EXPENSE_CATEGORIES,
   csvCell,
+  encodePurchaseMeta,
   formatDateFull,
   formatDateTime,
   formatRupiah,
+  parsePurchaseMeta,
 } from "@/lib/format";
+import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { useToast } from "@/components/ToastProvider";
@@ -61,6 +65,9 @@ function LaporanContent() {
   const [expCat, setExpCat] = useState<string>(EXPENSE_CATEGORIES[0]);
   const [expDesc, setExpDesc] = useState("");
   const [expAmount, setExpAmount] = useState("");
+  const [expBarcode, setExpBarcode] = useState("");
+  const [expQty, setExpQty] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [expSaving, setExpSaving] = useState(false);
 
   // Modals
@@ -139,6 +146,14 @@ function LaporanContent() {
     if (!expDesc.trim() || !expAmount) return;
     setExpSaving(true);
     try {
+      const referenceId =
+        expCat === "Barang Masuk / Kulakan"
+          ? encodePurchaseMeta({
+              barcode: expBarcode.trim() || null,
+              qty: expQty ? Number(expQty) : null,
+            })
+          : null;
+
       const res = await fetch("/api/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -146,12 +161,15 @@ function LaporanContent() {
           category: expCat,
           description: expDesc.trim(),
           amount: Math.round(Number(expAmount) || 0),
+          referenceId,
         }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Gagal menambah pengeluaran.");
       setExpDesc("");
       setExpAmount("");
+      setExpBarcode("");
+      setExpQty("");
       showToast("Pengeluaran berhasil dicatat.");
       void loadAll();
     } catch (err) {
@@ -545,18 +563,41 @@ function LaporanContent() {
 
       {/* TAB: PENGELUARAN / KERUGIAN */}
       {tab === "pengeluaran" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <form
             onSubmit={handleAddExpense}
-            className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-5"
+            className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm lg:sticky lg:top-6 lg:col-span-5"
           >
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Catat Pengeluaran / Kerugian
+                Catat Pengeluaran / Barang Masuk
               </h2>
               <p className="text-xs text-slate-500">
                 Otomatis mengurangi angka Laba Bersih di laporan.
               </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  "Barang Masuk / Kulakan",
+                  "Pemakaian Pribadi",
+                  "Operasional",
+                  "Lainnya",
+                ] as const
+              ).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setExpCat(q)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    expCat === q
+                      ? "bg-teal-700 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700">Kategori</label>
@@ -573,16 +614,68 @@ function LaporanContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Keterangan</label>
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                {expCat === "Barang Masuk / Kulakan"
+                  ? "Nama Barang yang Dibeli *"
+                  : "Keterangan *"}
+              </label>
               <input
                 type="text"
                 required
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
-                placeholder="Contoh: Beli kantong kresek / Token listrik"
+                placeholder={
+                  expCat === "Barang Masuk / Kulakan"
+                    ? "Contoh: Minuman Gelas 1 Dus (isi 24)"
+                    : "Contoh: Beli kantong kresek / Token listrik"
+                }
                 className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-teal-600"
               />
             </div>
+            {expCat === "Barang Masuk / Kulakan" && (
+              <div className="space-y-3 rounded-2xl border border-teal-200/70 bg-teal-50/50 p-3.5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-teal-900">
+                    Scan Barcode Barang <span className="font-normal text-teal-700">(opsional)</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={expBarcode}
+                      onChange={(e) => setExpBarcode(e.target.value)}
+                      placeholder="Scan atau ketik kode barcode"
+                      className="h-10 flex-1 rounded-xl border border-teal-200 bg-white px-3 font-mono text-xs outline-none focus:border-teal-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen(true)}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-700 px-3 text-xs font-bold text-white hover:bg-teal-800"
+                    >
+                      <ScanBarcode className="h-4 w-4" />
+                      Scan
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-teal-900">
+                    Isi / Jumlah Satuan <span className="font-normal text-teal-700">(opsional)</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={expQty}
+                    onChange={(e) => setExpQty(e.target.value)}
+                    placeholder="Contoh: 10 (untuk 1 pak isi 10 btl)"
+                    className="h-10 w-full rounded-xl border border-teal-200 bg-white px-3 text-xs font-semibold tabular-nums outline-none focus:border-teal-600"
+                  />
+                  {Number(expAmount) > 0 && Number(expQty) > 0 && (
+                    <p className="mt-1 text-[11px] font-semibold text-teal-800 tabular-nums">
+                      Modal per satuan: {formatRupiah(Math.floor(Number(expAmount) / Number(expQty)))}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700">
                 Nominal (Rp)
@@ -616,7 +709,7 @@ function LaporanContent() {
                 Belum ada pengeluaran tercatat di periode ini.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="max-h-[540px] divide-y divide-slate-100 overflow-y-auto pr-1">
                 {expenses.map((ex) => (
                   <div
                     key={ex.id}
@@ -635,6 +728,19 @@ function LaporanContent() {
                       <p className="mt-1 text-sm font-semibold text-slate-900">
                         {ex.description}
                       </p>
+                      {(() => {
+                        const meta = parsePurchaseMeta(ex.referenceId);
+                        if (!meta.barcode && !meta.qty) return null;
+                        return (
+                          <p className="mt-0.5 text-[11px] text-teal-700">
+                            {meta.qty ? `Isi: ${meta.qty}` : ""}
+                            {meta.qty && meta.barcode ? " · " : ""}
+                            {meta.barcode ? (
+                              <span className="font-mono">Barcode: {meta.barcode}</span>
+                            ) : null}
+                          </p>
+                        );
+                      })()}
                       <p className="text-[11px] text-slate-400">
                         {formatDateFull(ex.expenseDate)}
                       </p>
@@ -791,6 +897,17 @@ function LaporanContent() {
         loading={cancelling}
         onCancel={() => setCancelTarget(null)}
         onConfirm={() => void handleCancelSale()}
+      />
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        title="Scan Barcode Barang Masuk"
+        subtitle="Barcode akan otomatis disimpan dan terisi saat tambah produk."
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          setExpBarcode(code);
+          showToast(`Barcode terbaca: ${code}`, "info");
+        }}
       />
     </div>
   );

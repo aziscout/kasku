@@ -22,10 +22,10 @@ export const updateProductSchema = createProductSchema.partial().extend({
 });
 
 export const createSaleSchema = z.object({
-  paymentMethod: z.enum(["CASH", "QRIS"]),
+  paymentMethod: z.enum(["CASH", "QRIS", "KASBON"]),
   discount: z.coerce.number().int().min(0).default(0),
   cashReceived: z.coerce.number().int().min(0).optional(),
-  note: z.string().trim().max(300).optional().nullable(),
+  note: z.string().trim().max(1000).optional().nullable(),
   items: z
     .array(
       z.object({
@@ -34,6 +34,11 @@ export const createSaleSchema = z.object({
       })
     )
     .min(1, "Keranjang masih kosong"),
+});
+
+export const payDebtSchema = z.object({
+  amount: z.coerce.number().int().min(1, "Nominal pembayaran harus lebih dari 0"),
+  method: z.enum(["CASH", "QRIS"]).default("CASH"),
 });
 
 export const createStockMovementSchema = z.object({

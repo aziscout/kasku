@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Banknote,
+  BookOpen,
   CheckCircle2,
   Minus,
   Plus,
@@ -14,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { PaymentMethod, Product, Sale, StoreSettings } from "@/lib/types";
-import { formatRupiah } from "@/lib/format";
+import { encodeKasbonMeta, formatRupiah } from "@/lib/format";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ProductFormModal } from "@/components/ProductFormModal";
 import { ReceiptModal } from "@/components/ReceiptModal";
@@ -44,6 +45,9 @@ export default function KasirPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [cashInput, setCashInput] = useState("");
   const [note, setNote] = useState("");
+  const [kasbonName, setKasbonName] = useState("");
+  const [kasbonPhone, setKasbonPhone] = useState("");
+  const [kasbonDp, setKasbonDp] = useState("0");
   const [submitting, setSubmitting] = useState(false);
 
   const [lastSale, setLastSale] = useState<Sale | null>(null);
@@ -237,6 +241,9 @@ export default function KasirPage() {
     setPaymentMethod("CASH");
     setCashInput(String(grandTotal));
     setNote("");
+    setKasbonName("");
+    setKasbonPhone("");
+    setKasbonDp("0");
     setMobileCartOpen(false);
     setCheckoutOpen(true);
   };
@@ -247,16 +254,40 @@ export default function KasirPage() {
       showToast("Uang tunai yang diterima masih kurang dari total.", "error");
       return;
     }
+    if (paymentMethod === "KASBON" && !kasbonName.trim()) {
+      showToast("Nama pembeli/penghutang wajib diisi untuk kasbon.", "error");
+      return;
+    }
     setSubmitting(true);
     try {
+      const dpAmt = Math.min(grandTotal, Math.max(0, Math.round(Number(kasbonDp) || 0)));
+      const finalNote =
+        paymentMethod === "KASBON"
+          ? encodeKasbonMeta({
+              customerName: kasbonName.trim(),
+              phone: kasbonPhone.trim() || null,
+              paidAmount: dpAmt,
+              payments:
+                dpAmt > 0
+                  ? [{ amount: dpAmt, method: "CASH", paidAt: new Date().toISOString() }]
+                  : [],
+              note: note.trim() || null,
+            })
+          : note.trim() || null;
+
       const res = await fetch("/api/sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentMethod,
           discount,
-          cashReceived: paymentMethod === "CASH" ? cashReceivedNum : grandTotal,
-          note: note.trim() || null,
+          cashReceived:
+            paymentMethod === "CASH"
+              ? cashReceivedNum
+              : paymentMethod === "KASBON"
+                ? dpAmt
+                : grandTotal,
+          note: finalNote,
           items: cart.map((l) => ({ productId: l.product.id, qty: l.qty })),
         }),
       });
@@ -644,34 +675,46 @@ export default function KasirPage() {
                 </p>
               </div>
 
-              {/* CASH vs QRIS Big Selector */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* CASH vs QRIS vs KASBON Selector */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setPaymentMethod("CASH");
                     if (!cashInput) setCashInput(String(grandTotal));
                   }}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-4 transition-all ${
+                  className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-3 transition-all ${
                     paymentMethod === "CASH"
                       ? "border-emerald-600 bg-emerald-50 text-emerald-800 shadow-sm"
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
-                  <Banknote className="h-7 w-7" />
-                  <span className="text-sm font-extrabold">CASH / Tunai</span>
+                  <Banknote className="h-6 w-6" />
+                  <span className="text-xs font-extrabold">CASH</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("QRIS")}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-4 transition-all ${
+                  className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-3 transition-all ${
                     paymentMethod === "QRIS"
                       ? "border-blue-600 bg-blue-50 text-blue-800 shadow-sm"
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
-                  <QrCode className="h-7 w-7" />
-                  <span className="text-sm font-extrabold">QRIS</span>
+                  <QrCode className="h-6 w-6" />
+                  <span className="text-xs font-extrabold">QRIS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("KASBON")}
+                  className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-3 transition-all ${
+                    paymentMethod === "KASBON"
+                      ? "border-amber-500 bg-amber-50 text-amber-800 shadow-sm"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <BookOpen className="h-6 w-6" />
+                  <span className="text-xs font-extrabold">KASBON</span>
                 </button>
               </div>
 
@@ -714,6 +757,55 @@ export default function KasirPage() {
                     </span>
                   </div>
                 </div>
+              ) : paymentMethod === "KASBON" ? (
+                <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-amber-900">
+                      Nama Pembeli / Penghutang *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={kasbonName}
+                      onChange={(e) => setKasbonName(e.target.value)}
+                      placeholder="Contoh: Bu Siti / Pak Budi"
+                      className="h-10 w-full rounded-xl border border-amber-200 bg-white px-3 text-sm outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-amber-900">
+                      No. HP / WhatsApp <span className="font-normal text-amber-700">(opsional)</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={kasbonPhone}
+                      onChange={(e) => setKasbonPhone(e.target.value)}
+                      placeholder="0812xxxxxxxx"
+                      className="h-10 w-full rounded-xl border border-amber-200 bg-white px-3 text-sm outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-amber-900">
+                      DP / Bayar Awal (Rp) <span className="font-normal text-amber-700">(opsional)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={grandTotal}
+                      value={kasbonDp}
+                      onChange={(e) => setKasbonDp(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-amber-200 bg-white px-3 text-sm font-bold tabular-nums outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs font-bold text-amber-900 tabular-nums">
+                    <span>Sisa Hutang</span>
+                    <span className="text-sm font-extrabold text-rose-600">
+                      {formatRupiah(
+                        Math.max(0, grandTotal - Math.max(0, Math.round(Number(kasbonDp) || 0)))
+                      )}
+                    </span>
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-center">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
@@ -746,12 +838,18 @@ export default function KasirPage() {
             <div className="border-t border-slate-100 bg-white px-5 py-4">
               <button
                 type="button"
-                disabled={submitting || (paymentMethod === "CASH" && changeAmount < 0)}
+                disabled={
+                  submitting ||
+                  (paymentMethod === "CASH" && changeAmount < 0) ||
+                  (paymentMethod === "KASBON" && !kasbonName.trim())
+                }
                 onClick={handleCheckoutSubmit}
                 className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold text-white shadow-md transition-all active:scale-[0.98] disabled:bg-slate-300 disabled:shadow-none ${
                   paymentMethod === "QRIS"
                     ? "bg-blue-600 hover:bg-blue-700"
-                    : "bg-emerald-600 hover:bg-emerald-700"
+                    : paymentMethod === "KASBON"
+                      ? "bg-amber-500 hover:bg-amber-600"
+                      : "bg-emerald-600 hover:bg-emerald-700"
                 }`}
               >
                 <CheckCircle2 className="h-5 w-5" />
@@ -759,7 +857,9 @@ export default function KasirPage() {
                   ? "Menyimpan Transaksi..."
                   : paymentMethod === "QRIS"
                     ? "Konfirmasi Pembayaran QRIS"
-                    : "Selesaikan Transaksi CASH"}
+                    : paymentMethod === "KASBON"
+                      ? "Catat Transaksi KASBON"
+                      : "Selesaikan Transaksi CASH"}
               </button>
             </div>
           </div>

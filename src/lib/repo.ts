@@ -10,7 +10,7 @@ import {
   storeSettings,
 } from "@/db/schema";
 import { mutateLocalStore, readLocalStore, resetLocalStore } from "./local-store";
-import { toLocalDateKey } from "./format";
+import { encodeKasbonMeta, parseKasbonMeta, toLocalDateKey } from "./format";
 import type {
   DashboardSummary,
   DbMode,
@@ -600,7 +600,11 @@ export async function createSale(input: {
       const total = subtotal - input.discount;
       const grossProfit = total - totalCost;
       const cashReceived =
-        input.paymentMethod === "CASH" ? (input.cashReceived ?? 0) : total;
+        input.paymentMethod === "CASH"
+          ? (input.cashReceived ?? 0)
+          : input.paymentMethod === "KASBON"
+            ? Math.min(total, Math.max(0, input.cashReceived ?? 0))
+            : total;
       if (input.paymentMethod === "CASH" && cashReceived < total) {
         throw new AppError("Uang tunai yang diterima kurang dari total belanja.");
       }
@@ -851,6 +855,78 @@ export async function cancelSale(id: string): Promise<Sale> {
       items,
     };
   });
+}
+
+export async function paySaleDebt(
+  id: string,
+  input: { amount: number; method: "CASH" | "QRIS" }
+): Promise<Sale> {
+  const mode = ensureMode();
+  const now = new Date();
+
+  const applyPayment = (sale: { total: number; cashReceived: number; note: string | null }) => {
+    const meta = parseKasbonMeta(sale.note) ?? {
+      customerName: "Pelanggan",
+      phone: null,
+      paidAmount: sale.cashReceived,
+      payments: [],
+      note: null,
+    };
+    const remaining = Math.max(0, sale.total - meta.paidAmount);
+    if (remaining <= 0) {
+      throw new AppError("Kasbon ini sudah lunas.", 409);
+    }
+    const payAmt = Math.min(remaining, Math.max(1, Math.round(input.amount)));
+    const nextPaid = meta.paidAmount + payAmt;
+    const nextMeta = {
+      ...meta,
+      paidAmount: nextPaid,
+      payments: [
+        ...meta.payments,
+        { amount: payAmt, method: input.method, paidAt: now.toISOString() },
+      ],
+    };
+    return {
+      nextPaid,
+      nextNote: encodeKasbonMeta(nextMeta),
+    };
+  };
+
+  if (mode === "local") {
+    return mutateLocalStore((data) => {
+      const sale = data.sales.find((s) => s.id === id);
+      if (!sale) throw new AppError("Data kasbon tidak ditemukan.", 404);
+      if (sale.paymentMethod !== "KASBON") {
+        throw new AppError("Transaksi ini bukan kasbon.", 400);
+      }
+      const { nextPaid, nextNote } = applyPayment(sale);
+      sale.cashReceived = nextPaid;
+      sale.note = nextNote;
+      return { ...sale };
+    });
+  }
+
+  const db = getDb();
+  const [sale] = await db.select().from(sales).where(eq(sales.id, id)).limit(1);
+  if (!sale) throw new AppError("Data kasbon tidak ditemukan.", 404);
+  if (sale.paymentMethod !== "KASBON") {
+    throw new AppError("Transaksi ini bukan kasbon.", 400);
+  }
+  const { nextPaid, nextNote } = applyPayment(sale);
+  const [updated] = await db
+    .update(sales)
+    .set({ cashReceived: nextPaid, note: nextNote })
+    .where(eq(sales.id, id))
+    .returning();
+  const items = await db.select().from(saleItems).where(eq(saleItems.saleId, id));
+
+  return {
+    ...updated,
+    paymentMethod: updated.paymentMethod as PaymentMethod,
+    status: updated.status as "COMPLETED" | "CANCELLED",
+    createdAt: updated.createdAt.toISOString(),
+    items,
+  };
 }
 
 // ============================================================
@@ -1234,6 +1310,18 @@ export async function resetDemoData(): Promise<void> {
 // DASHBOARD & PROFIT/LOSS REPORTS
 // ============================================================
 
+function isSalePaid(sale: {
+  paymentMethod: string;
+  total: number;
+  cashReceived: number;
+  note: string | null;
+}): boolean {
+  if (sale.paymentMethod !== "KASBON") return true;
+  const meta = parseKasbonMeta(sale.note);
+  const paid = meta ? meta.paidAmount : sale.cashReceived;
+  return paid >= sale.total;
+}
+
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   const dbMode = getDbMode();
   ensureMode();
@@ -1246,7 +1334,10 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   const todayKey = toLocalDateKey(new Date());
   const todaySales = recentSales7d.filter(
-    (s) => s.status === "COMPLETED" && toLocalDateKey(s.createdAt) === todayKey
+    (s) =>
+      s.status === "COMPLETED" &&
+      isSalePaid(s) &&
+      toLocalDateKey(s.createdAt) === todayKey
   );
   const todayExpensesList = allExpenses7d.filter(
     (e) => toLocalDateKey(e.expenseDate) === todayKey
@@ -1285,7 +1376,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   }
 
   for (const s of recentSales7d) {
-    if (s.status !== "COMPLETED") continue;
+    if (s.status !== "COMPLETED" || !isSalePaid(s)) continue;
     const key = toLocalDateKey(s.createdAt);
     const bucket = chartMap.get(key);
     if (bucket) {
@@ -1341,8 +1432,10 @@ export async function getProfitLossReport(opts: {
     }),
   ]);
 
-  const completedSales = periodSales.filter((s) => s.status === "COMPLETED");
-  const cancelledCount = periodSales.length - completedSales.length;
+  const completedSales = periodSales.filter(
+    (s) => s.status === "COMPLETED" && isSalePaid(s)
+  );
+  const cancelledCount = periodSales.filter((s) => s.status === "CANCELLED").length;
 
   const revenue = completedSales.reduce((s, x) => s + x.total, 0);
   const discountTotal = completedSales.reduce((s, x) => s + x.discount, 0);

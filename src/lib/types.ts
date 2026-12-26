@@ -1,4 +1,4 @@
-export type PaymentMethod = "CASH" | "QRIS";
+export type PaymentMethod = "CASH" | "QRIS" | "KASBON";
 export type SaleStatus = "COMPLETED" | "CANCELLED";
 export type StockMovementType = "IN" | "OUT" | "SALE" | "ADJUSTMENT";
 export type ReportPeriod = "today" | "7d" | "month" | "last_month" | "all";

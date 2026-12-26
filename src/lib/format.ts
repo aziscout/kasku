@@ -84,6 +84,47 @@ export function parsePurchaseMeta(referenceId: string | null | undefined): Purch
   }
 }
 
+export interface KasbonPayment {
+  amount: number;
+  method: "CASH" | "QRIS";
+  paidAt: string;
+}
+
+export interface KasbonMeta {
+  customerName: string;
+  phone?: string | null;
+  paidAmount: number;
+  payments: KasbonPayment[];
+  note?: string | null;
+}
+
+export function encodeKasbonMeta(meta: KasbonMeta): string {
+  return `kasbon:${JSON.stringify({
+    customerName: meta.customerName.trim(),
+    phone: meta.phone?.trim() || null,
+    paidAmount: Math.max(0, Math.round(meta.paidAmount || 0)),
+    payments: meta.payments ?? [],
+    note: meta.note?.trim() || null,
+  })}`;
+}
+
+export function parseKasbonMeta(note: string | null | undefined): KasbonMeta | null {
+  if (!note || !note.startsWith("kasbon:")) return null;
+  try {
+    const parsed = JSON.parse(note.slice(7)) as Partial<KasbonMeta>;
+    if (!parsed.customerName) return null;
+    return {
+      customerName: String(parsed.customerName),
+      phone: parsed.phone ? String(parsed.phone) : null,
+      paidAmount: Math.max(0, Number(parsed.paidAmount) || 0),
+      payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+      note: parsed.note ? String(parsed.note) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function formatRupiah(amount: number, withPrefix = true): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   const abs = Math.abs(safe);
