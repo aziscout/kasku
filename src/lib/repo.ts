@@ -235,8 +235,39 @@ export async function createProduct(input: {
 
   if (mode === "local") {
     return mutateLocalStore((data) => {
-      if (input.barcode && data.products.some((p) => p.barcode === input.barcode)) {
-        throw new AppError(`Barcode "${input.barcode}" sudah terdaftar pada produk lain.`, 409);
+      if (input.barcode) {
+        const existing = data.products.find((p) => p.barcode === input.barcode);
+        if (existing) {
+          const prevStock = existing.isActive ? existing.stock : 0;
+          const nextStock = prevStock + input.stock;
+          existing.name = input.name;
+          existing.category = input.category;
+          existing.unit = input.unit;
+          existing.costPrice = input.costPrice;
+          existing.sellPrice = input.sellPrice;
+          existing.stock = nextStock;
+          existing.minStock = input.minStock;
+          existing.isActive = true;
+          existing.updatedAt = now.toISOString();
+          if (input.stock > 0) {
+            data.stockMovements.unshift({
+              id: newId("mov"),
+              productId: existing.id,
+              productName: existing.name,
+              type: "IN",
+              qty: input.stock,
+              previousStock: prevStock,
+              newStock: nextStock,
+              unitCost: input.costPrice,
+              totalValue: input.costPrice * input.stock,
+              reason: "Barang Masuk / Restok",
+              recordAsLoss: false,
+              referenceId: null,
+              createdAt: now.toISOString(),
+            });
+          }
+          return { ...existing };
+        }
       }
       const product: Product = {
         id,
@@ -276,16 +307,52 @@ export async function createProduct(input: {
 
   const db = getDb();
   if (input.barcode) {
-    const existing = await db
-      .select({ id: products.id, name: products.name })
+    const existingRows = await db
+      .select()
       .from(products)
       .where(eq(products.barcode, input.barcode))
       .limit(1);
-    if (existing[0]) {
-      throw new AppError(
-        `Barcode "${input.barcode}" sudah terdaftar untuk "${existing[0].name}".`,
-        409
-      );
+    const existing = existingRows[0];
+    if (existing) {
+      const updated = await db.transaction(async (tx) => {
+        const prevStock = existing.isActive ? existing.stock : 0;
+        const nextStock = prevStock + input.stock;
+        const [row] = await tx
+          .update(products)
+          .set({
+            name: input.name,
+            category: input.category,
+            unit: input.unit,
+            costPrice: input.costPrice,
+            sellPrice: input.sellPrice,
+            stock: nextStock,
+            minStock: input.minStock,
+            isActive: true,
+            updatedAt: now,
+          })
+          .where(eq(products.id, existing.id))
+          .returning();
+
+        if (input.stock > 0) {
+          await tx.insert(stockMovements).values({
+            id: newId("mov"),
+            productId: row.id,
+            productName: row.name,
+            type: "IN",
+            qty: input.stock,
+            previousStock: prevStock,
+            newStock: nextStock,
+            unitCost: input.costPrice,
+            totalValue: input.costPrice * input.stock,
+            reason: "Barang Masuk / Restok",
+            recordAsLoss: false,
+            referenceId: null,
+            createdAt: now,
+          });
+        }
+        return row;
+      });
+      return serializeProduct(updated);
     }
   }
 
