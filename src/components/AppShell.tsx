@@ -22,8 +22,8 @@ const NAV_ITEMS = [
   { href: "/kasir", label: "Kasir", shortLabel: "Kasir", icon: ScanBarcode, highlight: true },
   { href: "/produk", label: "Produk", shortLabel: "Produk", icon: Package },
   { href: "/transaksi", label: "Transaksi", shortLabel: "Transaksi", icon: ArrowLeftRight },
-  { href: "/pengeluaran", label: "Pengeluaran", shortLabel: "Biaya", icon: Wallet, mobileHidden: true },
-  { href: "/laporan", label: "Laba Rugi", shortLabel: "Laba Rugi", icon: BarChart3 },
+  { href: "/pengeluaran", label: "Biaya", shortLabel: "Biaya", icon: Wallet },
+  { href: "/laporan", label: "Laba Rugi", shortLabel: "Laporan", icon: BarChart3 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -217,8 +217,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className="no-print pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur lg:hidden"
         aria-label="Navigasi utama"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1 pt-1.5">
-          {NAV_ITEMS.filter((item) => !item.mobileHidden).map((item) => {
+        <div className="mx-auto grid max-w-lg grid-cols-6 items-center px-0.5 pt-1.5">
+          {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             if (item.highlight) {
