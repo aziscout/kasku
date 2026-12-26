@@ -38,9 +38,7 @@ export default function PengeluaranPage() {
   const [category, setCategory] = useState<string>("Barang Masuk / Kulakan");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [expenseDate, setExpenseDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [expenseDate, setExpenseDate] = useState("");
   const [barcode, setBarcode] = useState("");
   const [itemQty, setItemQty] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -61,6 +59,10 @@ export default function PengeluaranPage() {
 
   useEffect(() => {
     let active = true;
+    const today = new Date().toISOString().slice(0, 10);
+    queueMicrotask(() => {
+      if (active) setExpenseDate((prev) => prev || today);
+    });
     fetch(`/api/expenses?period=${period}`)
       .then((r) => r.json())
       .then((json: { expenses?: Expense[] }) => {
@@ -97,7 +99,7 @@ export default function PengeluaranPage() {
           category,
           description: description.trim(),
           amount: Math.round(Number(amount) || 0),
-          expenseDate,
+          expenseDate: expenseDate || undefined,
           referenceId,
         }),
       });
