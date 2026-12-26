@@ -45,6 +45,9 @@ export const STOCK_OUT_REASONS = [
 ] as const;
 
 export const EXPENSE_CATEGORIES = [
+  "Barang Masuk / Kulakan",
+  "Pemakaian Pribadi",
+  "Operasional",
   "Listrik & Air",
   "Sewa Tempat",
   "Transport / Bensin",
@@ -55,6 +58,31 @@ export const EXPENSE_CATEGORIES = [
   "Perawatan Toko",
   "Lainnya",
 ] as const;
+
+export interface PurchaseMeta {
+  barcode?: string | null;
+  qty?: number | null;
+}
+
+export function encodePurchaseMeta(meta: PurchaseMeta): string | null {
+  const cleanBarcode = meta.barcode?.trim() || null;
+  const cleanQty = meta.qty && meta.qty > 0 ? Math.floor(meta.qty) : null;
+  if (!cleanBarcode && !cleanQty) return null;
+  return `meta:${JSON.stringify({ barcode: cleanBarcode, qty: cleanQty })}`;
+}
+
+export function parsePurchaseMeta(referenceId: string | null | undefined): PurchaseMeta {
+  if (!referenceId || !referenceId.startsWith("meta:")) return {};
+  try {
+    const parsed = JSON.parse(referenceId.slice(5)) as PurchaseMeta;
+    return {
+      barcode: parsed.barcode?.trim() || null,
+      qty: typeof parsed.qty === "number" && parsed.qty > 0 ? parsed.qty : null,
+    };
+  } catch {
+    return {};
+  }
+}
 
 export function formatRupiah(amount: number, withPrefix = true): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;

@@ -52,6 +52,7 @@ export const createExpenseSchema = z.object({
   description: z.string().trim().min(1, "Keterangan wajib diisi").max(200),
   amount: z.coerce.number().int().min(1, "Nominal harus lebih dari 0"),
   expenseDate: z.string().optional(),
+  referenceId: z.string().max(250).optional().nullable(),
 });
 
 export const updateSettingsSchema = z.object({

@@ -13,6 +13,7 @@ import {
   ScanBarcode,
   Settings,
   Store,
+  Wallet,
 } from "lucide-react";
 import type { DbMode } from "@/lib/types";
 
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/kasir", label: "Kasir", shortLabel: "Kasir", icon: ScanBarcode, highlight: true },
   { href: "/produk", label: "Produk", shortLabel: "Produk", icon: Package },
   { href: "/transaksi", label: "Transaksi", shortLabel: "Transaksi", icon: ArrowLeftRight },
+  { href: "/pengeluaran", label: "Pengeluaran", shortLabel: "Biaya", icon: Wallet, mobileHidden: true },
   { href: "/laporan", label: "Laba Rugi", shortLabel: "Laba Rugi", icon: BarChart3 },
 ];
 
@@ -216,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Navigasi utama"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1 pt-1.5">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.mobileHidden).map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             if (item.highlight) {

@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ScanBarcode, X } from "lucide-react";
-import type { Product } from "@/lib/types";
-import { PRODUCT_CATEGORIES, PRODUCT_UNITS, formatRupiah } from "@/lib/format";
+import type { Expense, Product } from "@/lib/types";
+import {
+  PRODUCT_CATEGORIES,
+  PRODUCT_UNITS,
+  formatDateFull,
+  formatRupiah,
+  parsePurchaseMeta,
+} from "@/lib/format";
 import { BarcodeScannerModal } from "./BarcodeScannerModal";
 import { useToast } from "./ToastProvider";
 
@@ -58,6 +64,45 @@ function ProductFormInner({
   );
   const [saving, setSaving] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [purchases, setPurchases] = useState<Expense[]>([]);
+  const [selectedPurchaseId, setSelectedPurchaseId] = useState("");
+
+  useEffect(() => {
+    if (isEdit) return;
+    let active = true;
+    fetch("/api/expenses?period=all")
+      .then((r) => r.json())
+      .then((json: { expenses?: Expense[] }) => {
+        if (!active) return;
+        const incoming = (json.expenses ?? []).filter(
+          (ex) => ex.category === "Barang Masuk / Kulakan"
+        );
+        setPurchases(incoming);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isEdit]);
+
+  const selectedPurchase =
+    purchases.find((p) => p.id === selectedPurchaseId) ?? null;
+
+  const handleSelectPurchase = (id: string) => {
+    setSelectedPurchaseId(id);
+    const found = purchases.find((p) => p.id === id);
+    if (!found) return;
+    setName(found.description);
+    const meta = parsePurchaseMeta(found.referenceId);
+    if (meta.barcode) {
+      setBarcode(meta.barcode);
+    }
+    if (meta.qty && meta.qty > 0) {
+      setStock(String(meta.qty));
+      setCostPrice(String(Math.floor(found.amount / meta.qty)));
+    }
+    showToast(`Data "${found.description}" dimuat dari Barang Masuk!`, "info");
+  };
 
   const numCost = Number(costPrice) || 0;
   const numSell = Number(sellPrice) || 0;
@@ -122,6 +167,44 @@ function ProductFormInner({
           </div>
 
           <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {!isEdit && purchases.length > 0 && (
+              <div className="space-y-2 rounded-2xl border border-teal-200/80 bg-teal-50/70 p-3.5">
+                <label className="block text-xs font-bold text-teal-900">
+                  Pilih dari Barang Masuk / Pengeluaran (Opsional)
+                </label>
+                <select
+                  value={selectedPurchaseId}
+                  onChange={(e) => handleSelectPurchase(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-teal-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:border-teal-600"
+                >
+                  <option value="">-- Isi manual atau pilih barang masuk --</option>
+                  {purchases.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.description} — {formatRupiah(p.amount)} ({formatDateFull(p.expenseDate)})
+                    </option>
+                  ))}
+                </select>
+                {selectedPurchase && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-teal-800">
+                    <span>
+                      Total beli: <strong>{formatRupiah(selectedPurchase.amount)}</strong>
+                      {(() => {
+                        const meta = parsePurchaseMeta(selectedPurchase.referenceId);
+                        if (!meta.qty) return null;
+                        return (
+                          <>
+                            {" "}
+                            &middot; Isi: <strong>{meta.qty}</strong> &middot; Modal/satuan otomatis:{" "}
+                            <strong>{formatRupiah(Math.floor(selectedPurchase.amount / meta.qty))}</strong>
+                          </>
+                        );
+                      })()}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700">
                 Kode Barcode <span className="font-normal text-slate-400">(opsional)</span>

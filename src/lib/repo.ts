@@ -1029,12 +1029,14 @@ export async function createExpense(input: {
   description: string;
   amount: number;
   expenseDate?: string;
+  referenceId?: string | null;
 }): Promise<Expense> {
   const mode = ensureMode();
   const now = new Date();
   const parsedDate = input.expenseDate ? new Date(input.expenseDate) : now;
   const expenseDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
   const id = newId("exp");
+  const refId = input.referenceId?.trim() || null;
 
   if (mode === "local") {
     return mutateLocalStore((data) => {
@@ -1044,7 +1046,7 @@ export async function createExpense(input: {
         description: input.description,
         amount: input.amount,
         expenseDate: expenseDate.toISOString(),
-        referenceId: null,
+        referenceId: refId,
         createdAt: now.toISOString(),
       };
       data.expenses.unshift(exp);
@@ -1061,7 +1063,7 @@ export async function createExpense(input: {
       description: input.description,
       amount: input.amount,
       expenseDate,
-      referenceId: null,
+      referenceId: refId,
       createdAt: now,
     })
     .returning();
