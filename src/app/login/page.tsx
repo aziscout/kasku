@@ -117,14 +117,6 @@ function LoginForm() {
             {loading ? "Memverifikasi..." : "Masuk ke KASKU"}
           </button>
         </form>
-
-        <p className="mt-5 rounded-xl bg-slate-50 px-3 py-2 text-center text-[11px] leading-relaxed text-slate-500">
-          Untuk mode lokal (development), default login:{" "}
-          <strong className="text-slate-700">admin</strong> /{" "}
-          <strong className="text-slate-700">kasku123</strong>. Saat deploy ke Vercel,
-          atur <code className="font-mono">KASKU_USERNAME</code> &amp;{" "}
-          <code className="font-mono">KASKU_PASSWORD</code> di Environment Variables.
-        </p>
       </div>
     </div>
   );
