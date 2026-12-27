@@ -4,7 +4,9 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Banknote,
+  Calendar,
   Download,
+  Loader2,
   Plus,
   QrCode,
   RotateCcw,
@@ -12,6 +14,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   Bar,
@@ -51,8 +54,9 @@ function LaporanContent() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as MainTab) || "ringkasan";
 
-  const [tab, setTab] = useState<MainTab>(initialTab);
-  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [tab, setTab] = useState<MainTab>(initialTab === "pengeluaran" ? "pengeluaran" : "ringkasan");
+  const [period, setPeriod] = useState<ReportPeriod>("today");
+  const [selectedDate, setSelectedDate] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<PaymentMethod | "ALL">("ALL");
 
   const [report, setReport] = useState<ProfitLossReport | null>(null);
@@ -75,12 +79,24 @@ function LaporanContent() {
   const [cancelTarget, setCancelTarget] = useState<Sale | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
+  const buildRangeQuery = useCallback(() => {
+    const params = new URLSearchParams();
+    if (selectedDate) {
+      params.set("startDate", selectedDate);
+      params.set("endDate", selectedDate);
+    } else {
+      params.set("period", period);
+    }
+    return params.toString();
+  }, [period, selectedDate]);
+
   const loadAll = useCallback(async () => {
     try {
+      const rq = buildRangeQuery();
       const [repRes, expRes, salRes, setRes] = await Promise.all([
-        fetch(`/api/reports/pnl?period=${period}`),
-        fetch(`/api/expenses?period=${period}`),
-        fetch(`/api/sales?period=${period}&paymentMethod=${paymentFilter}`),
+        fetch(`/api/reports/pnl?${rq}`),
+        fetch(`/api/expenses?${rq}`),
+        fetch(`/api/sales?${rq}&paymentMethod=${paymentFilter}`),
         fetch("/api/settings"),
       ]);
       if (repRes.ok) setReport((await repRes.json()) as ProfitLossReport);
@@ -101,14 +117,15 @@ function LaporanContent() {
     } finally {
       setLoading(false);
     }
-  }, [period, paymentFilter, showToast]);
+  }, [buildRangeQuery, paymentFilter, showToast]);
 
   useEffect(() => {
     let active = true;
+    const rq = buildRangeQuery();
     Promise.all([
-      fetch(`/api/reports/pnl?period=${period}`),
-      fetch(`/api/expenses?period=${period}`),
-      fetch(`/api/sales?period=${period}&paymentMethod=${paymentFilter}`),
+      fetch(`/api/reports/pnl?${rq}`),
+      fetch(`/api/expenses?${rq}`),
+      fetch(`/api/sales?${rq}&paymentMethod=${paymentFilter}`),
       fetch("/api/settings"),
     ])
       .then(async ([repRes, expRes, salRes, setRes]) => {
@@ -139,7 +156,7 @@ function LaporanContent() {
     return () => {
       active = false;
     };
-  }, [period, paymentFilter, showToast]);
+  }, [buildRangeQuery, paymentFilter, showToast]);
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -270,51 +287,84 @@ function LaporanContent() {
       </div>
 
       {/* Period Filter + Sub Tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {(
-            [
-              { id: "today", label: "Hari Ini" },
-              { id: "7d", label: "7 Hari" },
-              { id: "month", label: "Bulan Ini" },
-              { id: "last_month", label: "Bulan Lalu" },
-              { id: "all", label: "Semua" },
-            ] as const
-          ).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                period === p.id
-                  ? "bg-teal-700 text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                { id: "today", label: "Hari Ini" },
+                { id: "7d", label: "7 Hari" },
+                { id: "month", label: "Bulan Ini" },
+                { id: "last_month", label: "Bulan Lalu" },
+                { id: "all", label: "Semua" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setSelectedDate("");
+                  setPeriod(p.id);
+                }}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  !selectedDate && period === p.id
+                    ? "bg-teal-700 text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex rounded-2xl bg-slate-200/70 p-1">
+            {(
+              [
+                { id: "ringkasan", label: "Laba Rugi" },
+                { id: "pengeluaran", label: "Pengeluaran" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`rounded-xl px-4 py-1.5 text-xs font-bold transition-colors ${
+                  tab === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="inline-flex rounded-2xl bg-slate-200/70 p-1">
-          {(
-            [
-              { id: "ringkasan", label: "Laba Rugi" },
-              { id: "pengeluaran", label: "Biaya / Rugi" },
-              { id: "transaksi", label: "Transaksi" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                tab === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Filter tanggal laporan"
+                className="h-9 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-semibold text-slate-700 outline-none focus:border-teal-600"
+              />
+            </div>
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("")}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                title="Kembali ke Hari Ini"
+              >
+                <X className="h-3.5 w-3.5" />
+                Reset
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] font-medium text-slate-500">
+            Reset harian otomatis pukul <strong>08:00 WITA</strong>
+          </p>
         </div>
       </div>
 
@@ -695,7 +745,11 @@ function LaporanContent() {
               disabled={expSaving}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-60"
             >
-              <Plus className="h-4 w-4" />
+              {expSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
               {expSaving ? "Menyimpan..." : "Simpan Pengeluaran"}
             </button>
           </form>

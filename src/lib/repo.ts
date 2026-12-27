@@ -95,33 +95,38 @@ function getPeriodRange(
   customEnd?: string | null
 ): { start: Date | null; end: Date | null } {
   if (customStart || customEnd) {
-    const start = customStart ? new Date(`${customStart}T00:00:00`) : null;
-    const end = customEnd ? new Date(`${customEnd}T23:59:59.999`) : null;
+    const start = customStart ? new Date(`${customStart}T00:00:00.000Z`) : null;
+    const end = customEnd ? new Date(`${customEnd}T23:59:59.999Z`) : null;
     return {
       start: start && !Number.isNaN(start.getTime()) ? start : null,
       end: end && !Number.isNaN(end.getTime()) ? end : null,
     };
   }
 
+  // Reset harian tepat jam 08:00 WITA (= 00:00:00 UTC)
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const startOfToday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0)
+  );
+  const endOfToday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999)
+  );
 
   switch (period) {
     case "today":
       return { start: startOfToday, end: endOfToday };
     case "7d": {
       const start = new Date(startOfToday);
-      start.setDate(start.getDate() - 6);
+      start.setUTCDate(start.getUTCDate() - 6);
       return { start, end: endOfToday };
     }
     case "month": {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
       return { start, end: endOfToday };
     }
     case "last_month": {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1, 0, 0, 0, 0));
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 23, 59, 59, 999));
       return { start, end };
     }
     case "all":
@@ -1364,7 +1369,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   >();
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
-    d.setDate(d.getDate() - i);
+    d.setUTCDate(d.getUTCDate() - i);
     const key = toLocalDateKey(d);
     chartMap.set(key, {
       date: key,

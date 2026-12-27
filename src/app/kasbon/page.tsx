@@ -5,6 +5,7 @@ import {
   Banknote,
   BookOpen,
   CheckCircle2,
+  Loader2,
   MessageCircle,
   QrCode,
   Receipt,
@@ -433,8 +434,9 @@ export default function KasbonPage() {
             <button
               type="submit"
               disabled={paying}
-              className="h-12 w-full rounded-2xl bg-teal-700 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 text-sm font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70"
             >
+              {paying && <Loader2 className="h-4 w-4 animate-spin" />}
               {paying ? "Menyimpan..." : "Simpan Pembayaran"}
             </button>
           </form>

@@ -173,11 +173,16 @@ export function formatDateFull(iso: string): string {
   }).format(d);
 }
 
+/**
+ * Menghitung kunci tanggal hari kerja KASKU yang reset setiap jam 08:00 WITA (00:00 UTC).
+ * Artinya:
+ *   08:00 WITA hari ini s/d 07:59:59 WITA besok = 1 hari kerja yang sama.
+ */
 export function toLocalDateKey(isoOrDate: string | Date): string {
   const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 

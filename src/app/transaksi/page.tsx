@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Banknote, QrCode, RotateCcw, Receipt } from "lucide-react";
+import { Banknote, Calendar, QrCode, RotateCcw, Receipt, X } from "lucide-react";
 import type { PaymentMethod, ReportPeriod, Sale, StoreSettings } from "@/lib/types";
 import { formatDateTime, formatRupiah } from "@/lib/format";
 import { ReceiptModal } from "@/components/ReceiptModal";
@@ -11,7 +11,8 @@ import { useToast } from "@/components/ToastProvider";
 export default function TransaksiPage() {
   const { showToast } = useToast();
 
-  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [period, setPeriod] = useState<ReportPeriod>("today");
+  const [selectedDate, setSelectedDate] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<PaymentMethod | "ALL">("ALL");
   const [sales, setSales] = useState<Sale[]>([]);
   const [store, setStore] = useState<StoreSettings | null>(null);
@@ -21,10 +22,22 @@ export default function TransaksiPage() {
   const [cancelTarget, setCancelTarget] = useState<Sale | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
+  const buildSalesUrl = useCallback(() => {
+    const params = new URLSearchParams();
+    params.set("paymentMethod", paymentFilter);
+    if (selectedDate) {
+      params.set("startDate", selectedDate);
+      params.set("endDate", selectedDate);
+    } else {
+      params.set("period", period);
+    }
+    return `/api/sales?${params.toString()}`;
+  }, [period, selectedDate, paymentFilter]);
+
   const reload = useCallback(async () => {
     try {
       const [salRes, setRes] = await Promise.all([
-        fetch(`/api/sales?period=${period}&paymentMethod=${paymentFilter}`),
+        fetch(buildSalesUrl()),
         fetch("/api/settings"),
       ]);
       if (salRes.ok) {
@@ -40,14 +53,11 @@ export default function TransaksiPage() {
     } finally {
       setLoading(false);
     }
-  }, [period, paymentFilter, showToast]);
+  }, [buildSalesUrl, showToast]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetch(`/api/sales?period=${period}&paymentMethod=${paymentFilter}`),
-      fetch("/api/settings"),
-    ])
+    Promise.all([fetch(buildSalesUrl()), fetch("/api/settings")])
       .then(async ([salRes, setRes]) => {
         if (!active) return;
         if (salRes.ok) {
@@ -68,7 +78,7 @@ export default function TransaksiPage() {
     return () => {
       active = false;
     };
-  }, [period, paymentFilter, showToast]);
+  }, [buildSalesUrl, showToast]);
 
   const handleCancelSale = async () => {
     if (!cancelTarget) return;
@@ -130,33 +140,63 @@ export default function TransaksiPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {(
-            [
-              { id: "today", label: "Hari Ini" },
-              { id: "7d", label: "7 Hari" },
-              { id: "month", label: "Bulan Ini" },
-              { id: "last_month", label: "Bulan Lalu" },
-              { id: "all", label: "Semua" },
-            ] as const
-          ).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                period === p.id
-                  ? "bg-teal-700 text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                { id: "today", label: "Hari Ini" },
+                { id: "7d", label: "7 Hari" },
+                { id: "month", label: "Bulan Ini" },
+                { id: "last_month", label: "Bulan Lalu" },
+                { id: "all", label: "Semua" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setSelectedDate("");
+                  setPeriod(p.id);
+                }}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  !selectedDate && period === p.id
+                    ? "bg-teal-700 text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:flex-none">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Filter tanggal transaksi"
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-semibold text-slate-700 outline-none focus:border-teal-600"
+              />
+            </div>
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("")}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                title="Kembali ke Hari Ini"
+              >
+                <X className="h-3.5 w-3.5" />
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-1.5">
           {(["ALL", "CASH", "QRIS"] as const).map((m) => (
             <button
               key={m}
@@ -175,6 +215,10 @@ export default function TransaksiPage() {
               {m === "ALL" ? "Semua" : m}
             </button>
           ))}
+        </div>
+        <p className="text-[11px] font-medium text-slate-500">
+          Reset harian otomatis pukul <strong>08:00 WITA</strong>
+        </p>
         </div>
       </div>
 

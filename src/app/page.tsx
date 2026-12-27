@@ -173,9 +173,27 @@ export default function DashboardPage() {
             {formatRupiah(data.todayRevenue)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-slate-500">
-            {data.todayTransactions} transaksi selesai
+            {data.todayTransactions} transaksi &middot; Laba kotor {formatCompactRupiah(data.todayProfit)}
           </p>
         </div>
+
+        <Link
+          href="/laporan?tab=pengeluaran"
+          className="rounded-2xl border border-rose-200/70 bg-white p-4 shadow-sm transition-colors hover:bg-rose-50/40"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">Pengeluaran Hari Ini</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <Wallet className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-lg font-extrabold tracking-tight text-rose-600 tabular-nums sm:text-2xl">
+            {formatRupiah(data.todayExpenses)}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-slate-500">
+            Reset 08:00 WITA &middot; Lihat rincian →
+          </p>
+        </Link>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -202,23 +220,8 @@ export default function DashboardPage() {
             {formatRupiah(data.todayNetProfit)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-slate-500 tabular-nums">
-            Kotor {formatCompactRupiah(data.todayProfit)} &minus; Biaya{" "}
+            Laba Kotor {formatCompactRupiah(data.todayProfit)} &minus; Pengeluaran{" "}
             {formatCompactRupiah(data.todayExpenses)}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Nilai Modal Stok</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <Wallet className="h-4 w-4" />
-            </span>
-          </div>
-          <p className="mt-2.5 text-lg font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-2xl">
-            {formatCompactRupiah(data.totalInventoryValue)}
-          </p>
-          <p className="mt-1 text-[11px] font-medium text-slate-500">
-            Dari {data.totalActiveProducts} jenis barang
           </p>
         </div>
 

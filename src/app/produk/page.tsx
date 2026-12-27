@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Edit3,
   Package,
+  PackagePlus,
   Plus,
   ScanBarcode,
   Search,
@@ -15,6 +16,7 @@ import type { Product } from "@/lib/types";
 import { PRODUCT_CATEGORIES, formatRupiah } from "@/lib/format";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ProductFormModal } from "@/components/ProductFormModal";
+import { RestockModal } from "@/components/RestockModal";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { useToast } from "@/components/ToastProvider";
 
@@ -34,6 +36,7 @@ function ProdukContent() {
   const [prefillBarcode, setPrefillBarcode] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [restockTarget, setRestockTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const loadProducts = useCallback(async () => {
@@ -261,6 +264,14 @@ function ProdukContent() {
                   <div className="mt-3 flex gap-2">
                     <button
                       type="button"
+                      onClick={() => setRestockTarget(p)}
+                      className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <PackagePlus className="h-3.5 w-3.5" />
+                      Restok
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setEditing(p);
                         setFormOpen(true);
@@ -343,6 +354,15 @@ function ProdukContent() {
                           <div className="flex justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setRestockTarget(p)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                              aria-label="Restok produk"
+                            >
+                              <PackagePlus className="h-3.5 w-3.5" />
+                              Restok
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setEditing(p);
                                 setFormOpen(true);
@@ -389,6 +409,13 @@ function ProdukContent() {
         subtitle="Jika barang sudah ada akan langsung dibuka untuk diedit; jika baru bisa langsung ditambahkan."
         onClose={() => setScannerOpen(false)}
         onDetected={handleScanDetected}
+      />
+
+      <RestockModal
+        open={Boolean(restockTarget)}
+        product={restockTarget}
+        onClose={() => setRestockTarget(null)}
+        onRestocked={() => void loadProducts()}
       />
 
       <ConfirmModal

@@ -5,6 +5,7 @@ import {
   Banknote,
   BookOpen,
   CheckCircle2,
+  Loader2,
   Minus,
   Plus,
   QrCode,
@@ -852,7 +853,11 @@ export default function KasirPage() {
                       : "bg-emerald-600 hover:bg-emerald-700"
                 }`}
               >
-                <CheckCircle2 className="h-5 w-5" />
+                {submitting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5" />
+                )}
                 {submitting
                   ? "Menyimpan Transaksi..."
                   : paymentMethod === "QRIS"

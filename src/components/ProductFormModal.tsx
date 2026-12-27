@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ScanBarcode, X } from "lucide-react";
+import { Loader2, ScanBarcode, X } from "lucide-react";
 import type { Expense, Product } from "@/lib/types";
 import {
   PRODUCT_CATEGORIES,
@@ -355,8 +355,9 @@ function ProductFormInner({
               <button
                 type="submit"
                 disabled={saving}
-                className="h-11 flex-[1.5] rounded-xl bg-teal-700 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+                className="flex h-11 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70"
               >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Simpan Produk"}
               </button>
             </div>

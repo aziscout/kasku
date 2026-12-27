@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Lock, Store, User } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Store, User } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 
 function LoginForm() {
@@ -112,8 +112,9 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="h-12 w-full rounded-2xl bg-teal-700 text-sm font-bold text-white shadow-md shadow-teal-900/15 transition-all hover:bg-teal-800 active:scale-[0.98] disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 text-sm font-bold text-white shadow-md shadow-teal-900/15 transition-all hover:bg-teal-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
           >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? "Memverifikasi..." : "Masuk ke KASKU"}
           </button>
         </form>
